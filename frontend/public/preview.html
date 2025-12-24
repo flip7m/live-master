@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="pt-BR" translate="no">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="google" content="notranslate">
+    <meta name="viewport" content="width=1920">
+    <title>Transmissão - 1920x1080</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            background: #000;
+            font-family: 'Segoe UI', 'Arial', sans-serif;
+            cursor: none;
+        }
+
+        .container {
+            position: relative;
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+        }
+
+        #video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Mini Player - MINIMALISTA */
+        .mini-player {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 380px;
+            background: rgba(255, 255, 255, 0.85);
+            border-radius: 8px;
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .mini-player .icon {
+            color: #222;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+
+        .mini-player .info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .mini-player .track-name {
+            color: #111;
+            font-size: 14px;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 6px;
+        }
+
+        .mini-player .progress-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .mini-player .progress-bar {
+            flex: 1;
+            height: 3px;
+            background: rgba(0, 0, 0, 0.15);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .mini-player .progress-fill {
+            height: 100%;
+            background: #333;
+            border-radius: 2px;
+            transition: width 1s linear;
+        }
+
+        .mini-player .time {
+            color: #444;
+            font-size: 11px;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        /* Loading */
+        .loading-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #111;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+        }
+
+        .loading-screen .spinner {
+            font-size: 60px;
+            animation: spin 2s linear infinite;
+        }
+
+        @keyframes spin {
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading-screen p {
+            margin-top: 20px;
+            font-size: 18px;
+            opacity: 0.7;
+        }
+
+        /* Esconder barras do google tradutor se forem injetadas */
+        .goog-te-banner-frame,
+        .goog-te-balloon-frame {
+            display: none !important;
+        }
+
+        body {
+            top: 0 !important;
+        }
+    </style>
+</head>
+
+<body class="notranslate">
+    <div class="container">
+        <!-- Loading -->
+        <div class="loading-screen" id="loadingScreen">
+            <div class="spinner">⏳</div>
+            <p>Carregando tema...</p>
+        </div>
+
+        <!-- Video Background -->
+        <video id="video" autoplay loop muted playsinline style="display: none;"></video>
+
+        <!-- Mini Player - MINIMALISTA -->
+        <div class="mini-player" id="miniPlayer" style="display: none;">
+            <div class="icon">▶</div>
+            <div class="info">
+                <div class="track-name" id="trackName">Carregando...</div>
+                <div class="progress-row">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                    </div>
+                    <div class="time" id="timeDisplay">00:00 / 00:00</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:7201';
+
+        const video = document.getElementById('video');
+        const miniPlayer = document.getElementById('miniPlayer');
+        const trackName = document.getElementById('trackName');
+        const progressFill = document.getElementById('progressFill');
+        const timeDisplay = document.getElementById('timeDisplay');
+        const loadingScreen = document.getElementById('loadingScreen');
+
+        let currentTheme = null;
+        let tracks = [];
+        let durations = {};
+        let currentTrackIndex = 0;
+        let trackStartTime = Date.now();
+
+        // Formatar tempo
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        // Buscar tema selecionado no painel
+        async function fetchSelectedTheme() {
+            try {
+                const res = await fetch(`${API_BASE}/api/preview/theme`);
+                const data = await res.json();
+
+                if (data && data.name && data.name !== currentTheme) {
+                    currentTheme = data.name;
+                    tracks = data.tracks || [];
+                    currentTrackIndex = 0;
+                    trackStartTime = Date.now();
+                    loadVideo(currentTheme);
+                    loadDurations(currentTheme);
+                }
+            } catch (e) {
+                console.error('Erro ao buscar tema:', e);
+            }
+        }
+
+        // Carregar vídeo do tema
+        function loadVideo(themeName) {
+            if (!themeName) return;
+
+            // Adicionar timestamp para evitar cache
+            video.src = `${API_BASE}/api/themes/${encodeURIComponent(themeName)}/video?t=${Date.now()}`;
+            video.onloadeddata = () => {
+                loadingScreen.style.display = 'none';
+                video.style.display = 'block';
+                miniPlayer.style.display = 'flex';
+            };
+            video.onerror = () => {
+                console.error('Erro ao carregar vídeo');
+            };
+            video.play().catch(e => console.log('Autoplay blocked'));
+        }
+
+        // Carregar durações das músicas
+        async function loadDurations(themeName) {
+            try {
+                const res = await fetch(`${API_BASE}/api/themes/${encodeURIComponent(themeName)}/durations`);
+                const data = await res.json();
+                durations = data.tracks || {};
+            } catch (e) {
+                console.error('Erro ao carregar durações:', e);
+            }
+        }
+
+        // Atualizar mini player
+        function updateMiniPlayer() {
+            if (!tracks || tracks.length === 0) return;
+
+            const track = tracks[currentTrackIndex];
+            const trackDuration = durations[track]?.seconds || 180;
+
+            // Nome da música
+            const name = track.replace('.mp3', '');
+            trackName.textContent = name;
+
+            // Calcular tempo desde o início da track
+            const elapsedMs = Date.now() - trackStartTime;
+            const currentTime = elapsedMs / 1000;
+
+            // Se passou a duração da música, ir para próxima
+            if (currentTime >= trackDuration) {
+                currentTrackIndex = (currentTrackIndex + 1) % tracks.length;
+                trackStartTime = Date.now();
+                return;
+            }
+
+            // Atualizar UI
+            const progress = (currentTime / trackDuration) * 100;
+            progressFill.style.width = `${progress}%`;
+            timeDisplay.textContent = `${formatTime(currentTime)} / ${formatTime(trackDuration)}`;
+        }
+
+        // Iniciar
+        fetchSelectedTheme();
+
+        // Atualizar mini player a cada segundo
+        setInterval(updateMiniPlayer, 1000);
+
+        // Verificar mudança de tema a cada 2 segundos
+        setInterval(fetchSelectedTheme, 2000);
+    </script>
+</body>
+
+</html>

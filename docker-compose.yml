@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  livestreamer:
+    build: .
+    container_name: livestreamer
+    ports:
+      - "7200:7200" # Frontend (painel)
+      - "7201:7201" # Backend API
+      - "7205:7205" # Preview da transmissão (1920x1080)
+    volumes:
+      - ./assets:/app/assets:ro # Temas (somente leitura)
+      - ./data:/app/data # Persistência (SQLite + playlists)
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ASSETS_PATH=/app/assets
+      - DATA_PATH=/app/data
+    restart: unless-stopped

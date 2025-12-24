@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.env
+.venv
+env/
+logs/
+
+# Node/Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Database & Data
+data/
+*.sqlite3
+*.db
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Docker
+.docker/
+
+# Project Specific
+# Manter assets no repo? Se forem muito grandes, melhor ignorar.
+# Por enquanto vou deixar assets/ descomentado para subir os temas iniciais, 
+# mas vou ignorar vídeos grandes se houver (opcional, vou deixar tudo por hora).
+# assets/
+assets/
